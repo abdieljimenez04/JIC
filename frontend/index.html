@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>AgriDrone — Sistema de Detección de Plagas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Leaflet para mapas satelitales -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Leaflet Heatmap -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg viewBox="0 0 40 40" fill="none">
+                        <circle cx="20" cy="20" r="18" stroke="#4ade80" stroke-width="2"/>
+                        <path d="M20 8 L20 32 M8 20 L32 20" stroke="#4ade80" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="20" cy="20" r="5" fill="#4ade80"/>
+                        <circle cx="20" cy="8" r="3" fill="#4ade80"/>
+                        <circle cx="20" cy="32" r="3" fill="#4ade80"/>
+                        <circle cx="8" cy="20" r="3" fill="#4ade80"/>
+                        <circle cx="32" cy="20" r="3" fill="#4ade80"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <span class="brand-name">AGRI<span>DRONE</span></span>
+                    <span class="brand-sub">MISSION CONTROL</span>
+                </div>
+            </div>
+            <button class="sidebar-toggle" id="sidebar-toggle">☰</button>
+        </div>
+
+        <div class="system-status">
+            <div class="status-row">
+                <span class="status-label">SISTEMA</span>
+                <div class="status-badge" id="system-status">
+                    <span class="pulse-dot"></span>
+                    <span id="status-text">Conectando...</span>
+                </div>
+            </div>
+            <div class="status-row">
+                <span class="status-label">HORA LOCAL</span>
+                <span class="status-value mono" id="clock">--:--:--</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <button class="nav-item active" data-tab="dashboard">
+                <span class="nav-icon">⬡</span>
+                <span class="nav-label">Dashboard</span>
+                <span class="nav-badge" id="badge-dashboard"></span>
+            </button>
+            <button class="nav-item" data-tab="fields">
+                <span class="nav-icon">▦</span>
+                <span class="nav-label">Campos</span>
+                <span class="nav-badge" id="badge-fields"></span>
+            </button>
+            <button class="nav-item" data-tab="flights">
+                <span class="nav-icon">⟡</span>
+                <span class="nav-label">Vuelos</span>
+                <span class="nav-badge" id="badge-flights"></span>
+            </button>
+            <button class="nav-item" data-tab="alerts">
+                <span class="nav-icon">⚡</span>
+                <span class="nav-label">Alertas</span>
+                <span class="nav-badge alert-badge" id="badge-alerts"></span>
+            </button>
+            <button class="nav-item" data-tab="pests">
+                <span class="nav-icon">◎</span>
+                <span class="nav-label">Detecciones</span>
+                <span class="nav-badge" id="badge-pests"></span>
+            </button>
+            <button class="nav-item" data-tab="database">
+                <span class="nav-icon">⊞</span>
+                <span class="nav-label">Base de Datos</span>
+            </button>
+            <button class="nav-item" data-tab="stats">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">Estadísticas</span>
+                <span class="nav-badge" id="badge-stats"></span>
+            </button>
+            <div class="nav-divider"></div>
+            <button class="nav-item nav-item-accent" id="btn-camara-sidebar">
+                <span class="nav-icon">◉</span>
+                <span class="nav-label">Cámara Dron</span>
+                <span class="nav-live">LIVE</span>
+            </button>
+            <button class="nav-item nav-item-settings" id="btn-settings-nav">
+                <span class="nav-icon">⚙</span>
+                <span class="nav-label">Configuración</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="version-info">
+                <span class="mono">v6.0</span>
+                <span>Sistema activo</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ==================== MAIN WRAPPER ==================== -->
+    <div class="main-wrapper" id="main-wrapper">
+
+        <!-- Top Bar -->
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="topbar-toggle" id="topbar-toggle">☰</button>
+                <div class="breadcrumb" id="breadcrumb">
+                    <span>Dashboard</span>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <div class="topbar-metrics">
+                    <div class="top-metric">
+                        <span class="top-metric-val" id="top-campos">—</span>
+                        <span class="top-metric-lbl">Campos</span>
+                    </div>
+                    <div class="top-metric-divider"></div>
+                    <div class="top-metric">
+                        <span class="top-metric-val warn" id="top-alertas">—</span>
+                        <span class="top-metric-lbl">Alertas</span>
+                    </div>
+                    <div class="top-metric-divider"></div>
+                    <div class="top-metric">
+                        <span class="top-metric-val danger" id="top-plagas">—</span>
+                        <span class="top-metric-lbl">Plagas</span>
+                    </div>
+                </div>
+                <button class="btn-camera-top" id="btn-camara-top">
+                    <span>◉</span> DRON LIVE
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== CONTENT ==================== -->
+        <main class="content">
+
+            <!-- ====== DASHBOARD TAB ====== -->
+            <section class="tab-panel active" id="tab-dashboard">
+                <div class="panel-header">
+                    <div>
+                        <h1 class="panel-title">Centro de Control</h1>
+                        <p class="panel-sub">Monitoreo en tiempo real de todos los campos activos</p>
+                    </div>
+                    <button class="btn-refresh" id="btn-refresh">↺ Actualizar</button>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card kpi-blue">
+                        <div class="kpi-icon">▦</div>
+                        <div class="kpi-data">
+                            <div class="kpi-value mono" id="kpi-campos">0</div>
+                            <div class="kpi-label">Campos Monitoreados</div>
+                        </div>
+                        <div class="kpi-trend up">↑ activos</div>
+                    </div>
+                    <div class="kpi-card kpi-green">
+                        <div class="kpi-icon">⟡</div>
+                        <div class="kpi-data">
+                            <div class="kpi-value mono" id="kpi-vuelos">0</div>
+                            <div class="kpi-label">Vuelos Completados</div>
+                        </div>
+                        <div class="kpi-trend up">↑ este mes</div>
+                    </div>
+                    <div class="kpi-card kpi-warn">
+                        <div class="kpi-icon">⚡</div>
+                        <div class="kpi-data">
+                            <div class="kpi-value mono" id="kpi-alertas">0</div>
+                            <div class="kpi-label">Alertas Activas</div>
+                        </div>
+                        <div class="kpi-trend warn">! atención</div>
+                    </div>
+                    <div class="kpi-card kpi-danger">
+                        <div class="kpi-icon">◎</div>
+                        <div class="kpi-data">
+                            <div class="kpi-value mono" id="kpi-plagas">0</div>
+                            <div class="kpi-label">Plagas Detectadas</div>
+                        </div>
+                        <div class="kpi-trend danger">! crítico</div>
+                    </div>
+                </div>
+
+                <div class="dash-grid">
+                    <div class="panel-card">
+                        <div class="panel-card-header">
+                            <h3>Estado de Drones</h3>
+                            <span class="live-indicator"><span class="pulse-dot sm"></span> LIVE</span>
+                        </div>
+                        <div id="drones-list" class="drones-list-container"></div>
+                    </div>
+                    <div class="panel-card">
+                        <div class="panel-card-header">
+                            <h3>Alertas Recientes</h3>
+                            <button class="btn-panel-action" onclick="document.querySelector('[data-tab=alerts]').click()">Ver todas →</button>
+                        </div>
+                        <div id="alertas-recientes" class="mini-alerts-list"></div>
+                    </div>
+                    <div class="panel-card quick-actions-panel">
+                        <div class="panel-card-header">
+                            <h3>Acciones Rápidas</h3>
+                        </div>
+                        <div class="quick-actions-grid">
+                            <button class="quick-action" onclick="document.getElementById('btn-camara-top').click()">
+                                <span class="qa-icon">◉</span>
+                                <span class="qa-label">Analizar<br>con Dron</span>
+                            </button>
+                            <button class="quick-action" onclick="document.querySelector('[data-tab=fields]').click(); setTimeout(()=> document.getElementById('btn-agregar-campo').click(), 200)">
+                                <span class="qa-icon">▦+</span>
+                                <span class="qa-label">Nuevo<br>Campo</span>
+                            </button>
+                            <button class="quick-action" onclick="document.querySelector('[data-tab=flights]').click(); setTimeout(()=> window.abrirModalVuelo(null), 200)">
+                                <span class="qa-icon">⟡</span>
+                                <span class="qa-label">Programar<br>Vuelo</span>
+                            </button>
+                            <button class="quick-action" onclick="window.buscarPlagaIA()">
+                                <span class="qa-icon">⬡IA</span>
+                                <span class="qa-label">Consultar<br>Plaga con IA</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ====== CAMPOS TAB ====== -->
+            <section class="tab-panel" id="tab-fields">
+                <div class="panel-header">
+                    <div>
+                        <h1 class="panel-title">Campos Agrícolas</h1>
+                        <p class="panel-sub">Gestión y monitoreo de todos los campos registrados</p>
+                    </div>
+                    <button class="btn-primary" id="btn-agregar-campo">+ Nuevo Campo</button>
+                </div>
+
+                <div id="form-campo-container" class="form-card hidden">
+                    <h3 class="form-card-title">Registrar Nuevo Campo</h3>
+                    <div class="form-grid-2">
+                        <div class="form-group"><label class="form-label">Nombre del Campo</label><input type="text" id="campo-nombre" class="form-input" placeholder="Ej: Finca Los Ángeles"></div>
+                        <div class="form-group"><label class="form-label">Tipo de Cultivo</label><select id="campo-cultivo" class="form-input"><option value="">Seleccionar cultivo</option><option>Maíz</option><option>Soja</option><option>Trigo</option><option>Arroz</option><option>Caña de azúcar</option><option>Palma</option><option>Yuca</option><option>Café</option><option>Piña</option></select></div>
+                        <div class="form-group"><label class="form-label">Área (hectáreas)</label><input type="number" id="campo-area" class="form-input" placeholder="Ej: 25.5" step="0.1"></div>
+                        <div class="form-group"><label class="form-label">Etapa del Cultivo</label><select id="campo-etapa" class="form-input"><option>Siembra</option><option>Crecimiento</option><option>Floración</option><option>Maduración</option><option>Cosecha</option><option>Barbecho</option></select></div>
+                        <div class="form-group"><label class="form-label">Latitud</label><input type="text" id="campo-lat" class="form-input" placeholder="Ej: -9.0579"></div>
+                        <div class="form-group"><label class="form-label">Longitud</label><input type="text" id="campo-lng" class="form-input" placeholder="Ej: -78.6284"></div>
+                    </div>
+                    <div class="form-actions"><button class="btn-primary" id="guardar-campo">Guardar Campo</button><button class="btn-ghost" id="cancelar-campo">Cancelar</button></div>
+                </div>
+
+                <div id="campos-list" class="campos-grid"></div>
+            </section>
+
+            <!-- ====== VUELOS TAB ====== -->
+            <section class="tab-panel" id="tab-flights">
+                <div class="panel-header">
+                    <div><h1 class="panel-title">Registro de Vuelos</h1><p class="panel-sub">Historial y planificación de misiones de monitoreo</p></div>
+                    <button class="btn-primary" id="btn-programar-vuelo">+ Programar Vuelo</button>
+                </div>
+                <div class="filter-bar-vuelos">
+                    <input type="text" id="filtro-vuelo-codigo" placeholder="🔍 Código de vuelo..." class="filter-input">
+                    <select id="filtro-vuelo-estado" class="filter-select"><option value="">Todos los estados</option><option>Completado</option><option>Programado</option><option>En Vuelo</option><option>Cancelado</option></select>
+                    <select id="filtro-vuelo-dron" class="filter-select"><option value="">Todos los drones</option></select>
+                    <select id="filtro-vuelo-campo" class="filter-select"><option value="">Todos los campos</option></select>
+                    <input type="date" id="filtro-vuelo-fecha" class="filter-input" style="width: auto;">
+                    <button class="btn-accent" id="btn-aplicar-filtros-vuelos">Aplicar Filtros</button>
+                </div>
+                <div id="vuelos-list" class="vuelos-table-wrapper"></div>
+            </section>
+
+            <!-- ====== ALERTAS TAB ====== -->
+            <section class="tab-panel" id="tab-alerts">
+                <div class="panel-header">
+                    <div><h1 class="panel-title">Centro de Alertas</h1><p class="panel-sub">Gestión de incidentes y detecciones críticas</p></div>
+                    <div class="filter-bar"><input type="text" id="buscar-alerta" placeholder="🔍 Buscar alerta..." class="filter-input"><select id="filtro-severidad" class="filter-select"><option value="">Todas las severidades</option><option value="Alta">Alta</option><option value="Media">Media</option><option value="Baja">Baja</option></select></div>
+                </div>
+                <div id="alertas-list" class="alertas-grid"></div>
+            </section>
+
+            <!-- ====== PESTS TAB (DETECCIONES) ====== -->
+            <section class="tab-panel" id="tab-pests">
+                <div class="panel-header"><div><h1 class="panel-title">Detecciones de Plagas</h1><p class="panel-sub">Registro de plagas detectadas en los campos</p></div><button class="btn-accent" id="btn-buscar-ia">⬡ Consultar IA</button></div>
+                <div id="plagas-list" class="plagas-grid"></div>
+            </section>
+
+            <!-- ====== DATABASE TAB ====== -->
+            <section class="tab-panel" id="tab-database">
+                <div class="panel-header"><div><h1 class="panel-title">Base de Datos de Plagas</h1><p class="panel-sub">Catálogo completo de plagas registradas en el sistema</p></div><button class="btn-primary" id="btn-agregar-plaga">+ Nueva Plaga</button></div>
+                <div id="form-plaga-container" class="form-card hidden">
+                    <h3 class="form-card-title">Registrar Nueva Plaga</h3>
+                    <div class="form-grid-2">
+                        <div class="form-group"><label class="form-label">Nombre de la Plaga</label><input type="text" id="plaga-nombre" class="form-input" placeholder="Ej: Gusano Cogollero"></div>
+                        <div class="form-group"><label class="form-label">Tipo de Cultivo</label><select id="plaga-cultivo" class="form-input"><option value="">Seleccionar cultivo</option><option>Maíz</option><option>Soja</option><option>Trigo</option><option>Arroz</option><option>Caña de azúcar</option><option>Palma</option></select></div>
+                        <div class="form-group"><label class="form-label">Nivel de Severidad</label><select id="plaga-severidad" class="form-input"><option>Baja</option><option>Media</option><option>Alta</option></select></div>
+                        <div class="form-group"><label class="form-label">Tratamiento Recomendado</label><textarea id="plaga-tratamiento" class="form-textarea" placeholder="Descripción del tratamiento..."></textarea></div>
+                    </div>
+                    <div class="form-actions"><button class="btn-primary" id="guardar-plaga">Guardar Plaga</button><button class="btn-ghost" id="cancelar-plaga">Cancelar</button></div>
+                </div>
+                <div id="plagas-db-list" class="plagas-grid"></div>
+            </section>
+
+            <!-- ====== ESTADÍSTICAS TAB (NUEVO) ====== -->
+            <section class="tab-panel" id="tab-stats">
+                <div class="panel-header">
+                    <div><h1 class="panel-title">Centro de Estadísticas</h1><p class="panel-sub">Análisis de datos en tiempo real del sistema AgriDrone</p></div>
+                    <button class="btn-refresh" id="btn-refresh-stats">↺ Actualizar Gráficos</button>
+                </div>
+                <div class="stats-grid">
+                    <div class="stats-card">
+                        <div class="stats-card-header"><h3>📊 Evolución de Plagas</h3><span class="live-indicator"><span class="pulse-dot sm"></span> 30 días</span></div>
+                        <div class="chart-container"><canvas id="chart-plagas-evolucion"></canvas></div>
+                        <div class="stats-insight" id="insight-plagas"></div>
+                    </div>
+                    <div class="stats-card">
+                        <div class="stats-card-header"><h3>💰 Impacto Económico</h3><span class="live-indicator"><span class="pulse-dot sm"></span> Por plaga</span></div>
+                        <div class="chart-container"><canvas id="chart-impacto-economico"></canvas></div>
+                        <div class="stats-insight" id="insight-economico"></div>
+                    </div>
+                    <div class="stats-card">
+                        <div class="stats-card-header"><h3>🚁 Rendimiento de Drones</h3><span class="live-indicator"><span class="pulse-dot sm"></span> Horas de vuelo</span></div>
+                        <div class="chart-container"><canvas id="chart-drones-rendimiento"></canvas></div>
+                        <div class="stats-insight" id="insight-drones"></div>
+                    </div>
+                    <div class="stats-card">
+                        <div class="stats-card-header"><h3>🐛 Detecciones por Campo</h3><span class="live-indicator"><span class="pulse-dot sm"></span> Top 5</span></div>
+                        <div class="chart-container"><canvas id="chart-detecciones-campo"></canvas></div>
+                        <div class="stats-insight" id="insight-detecciones"></div>
+                    </div>
+                    <div class="stats-card stats-card-wide">
+                        <div class="stats-card-header"><h3>📈 Eficiencia del Sistema</h3><span class="live-indicator"><span class="pulse-dot sm"></span> Tasa de éxito</span></div>
+                        <div class="chart-container"><canvas id="chart-eficiencia"></canvas></div>
+                        <div class="stats-insight" id="insight-eficiencia"></div>
+                    </div>
+                    <div class="stats-card stats-card-wide">
+                        <div class="stats-card-header"><h3>⚠️ Alertas por Severidad</h3><span class="live-indicator"><span class="pulse-dot sm"></span> Distribución</span></div>
+                        <div class="chart-container"><canvas id="chart-alertas-severidad"></canvas></div>
+                        <div class="stats-insight" id="insight-alertas"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== MODALES ==================== -->
+
+    <!-- Modal Programar Vuelo -->
+    <div class="modal-overlay hidden" id="modal-vuelo">
+        <div class="modal"><div class="modal-header"><h3>⟡ Programar Vuelo</h3><button class="modal-close" id="cancelar-vuelo">✕</button></div>
+        <div class="modal-body"><div class="form-group"><label class="form-label">Campo Objetivo</label><select id="vuelo-campo" class="form-input"></select></div>
+        <div class="form-group"><label class="form-label">Dron Asignado</label><select id="vuelo-dron" class="form-input"></select></div>
+        <div class="form-group"><label class="form-label">Fecha y Hora de Misión</label><input type="datetime-local" id="vuelo-fecha" class="form-input"></div>
+        <div class="form-group"><label class="form-label">Tipo de Análisis</label><select id="vuelo-analisis" class="form-input"><option>Detección de plagas</option><option>Monitoreo general</option><option>Estrés hídrico</option><option>Salud de cultivos</option></select></div></div>
+        <div class="modal-footer"><button class="btn-primary" id="confirmar-vuelo">Confirmar Misión</button><button class="btn-ghost" onclick="document.getElementById('modal-vuelo').classList.add('hidden')">Cancelar</button></div></div>
+    </div>
+
+    <!-- Modal Detalle de Vuelo (NUEVO) -->
+    <div class="modal-overlay hidden" id="modal-vuelo-detalle">
+        <div class="modal modal-wide"><div class="modal-header"><h3 id="vuelo-detalle-titulo">✈️ Detalle del Vuelo</h3><button class="modal-close" onclick="document.getElementById('modal-vuelo-detalle').classList.add('hidden')">✕</button></div>
+        <div class="modal-body" id="vuelo-detalle-contenido"></div>
+        <div class="modal-footer"><button class="btn-danger" id="btn-cancelar-vuelo" style="display:none;">❌ Cancelar Vuelo</button><button class="btn-ghost" onclick="document.getElementById('modal-vuelo-detalle').classList.add('hidden')">Cerrar</button></div></div>
+    </div>
+
+    <!-- Modal Detalle de Detección (NUEVO) -->
+    <div class="modal-overlay hidden" id="modal-deteccion-detalle">
+        <div class="modal modal-wide"><div class="modal-header"><h3 id="deteccion-detalle-titulo">🐛 Detalle de Detección</h3><button class="modal-close" onclick="document.getElementById('modal-deteccion-detalle').classList.add('hidden')">✕</button></div>
+        <div class="modal-body" id="deteccion-detalle-contenido"></div>
+        <div class="modal-footer"><button class="btn-ghost" onclick="document.getElementById('modal-deteccion-detalle').classList.add('hidden')">Cerrar</button></div></div>
+    </div>
+
+    <!-- Modal Alerta Detallada -->
+    <div class="modal-overlay hidden" id="modal-alerta-detalle">
+        <div class="modal modal-wide"><div class="modal-header"><h3 id="alerta-detalle-titulo">⚠️ Detalle de Alerta</h3><button class="modal-close" onclick="document.getElementById('modal-alerta-detalle').classList.add('hidden')">✕</button></div>
+        <div class="modal-body" id="alerta-detalle-contenido"></div>
+        <div class="modal-footer"><button class="btn-danger" id="btn-marcar-tratada-modal">✔ Marcar como Tratada</button><button class="btn-ghost" onclick="document.getElementById('modal-alerta-detalle').classList.add('hidden')">Cerrar</button></div></div>
+    </div>
+
+    <!-- Modal Galería -->
+    <div class="modal-overlay hidden" id="modal-galeria"><div class="modal modal-wide"><div class="modal-header"><h3>📸 Galería de Imágenes</h3><button class="modal-close" onclick="document.getElementById('modal-galeria').classList.add('hidden')">✕</button></div><div class="modal-body" id="galeria-contenido" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px;"></div></div></div>
+
+    <!-- Modal Mapa Satelital -->
+    <div class="modal-overlay hidden" id="modal-mapa"><div class="modal modal-wide"><div class="modal-header"><h3>🗺️ Vista Satelital del Campo</h3><button class="modal-close" onclick="document.getElementById('modal-mapa').classList.add('hidden')">✕</button></div><div class="modal-body"><div id="mapa-satelital" style="height: 400px; width: 100%; border-radius: 8px;"></div></div></div></div>
+
+    <!-- Modal Mapa de Calor -->
+    <div class="modal-overlay hidden" id="modal-mapa-calor"><div class="modal modal-wide"><div class="modal-header"><h3>🗺️ Mapa de Calor - Zonas Afectadas</h3><button class="modal-close" onclick="document.getElementById('modal-mapa-calor').classList.add('hidden')">✕</button></div><div class="modal-body"><div id="mapa-calor" style="height: 450px; width: 100%; border-radius: 8px;"></div><div id="mapa-calor-insight" style="margin-top: 12px; padding: 12px; background: var(--bg-surface); border-radius: 8px;"></div></div></div></div>
+
+    <!-- Modal Confirmación -->
+    <div class="modal-overlay hidden" id="modal-confirmacion"><div class="modal"><div class="modal-header"><h3 id="confirmacion-titulo">Confirmar</h3><button class="modal-close" onclick="document.getElementById('modal-confirmacion').classList.add('hidden')">✕</button></div><div class="modal-body" id="confirmacion-mensaje">¿Estás seguro de realizar esta acción?</div><div class="modal-footer"><button class="btn-primary" id="confirmacion-aceptar">Aceptar</button><button class="btn-ghost" onclick="document.getElementById('modal-confirmacion').classList.add('hidden')">Cancelar</button></div></div></div>
+
+    <!-- Modal IA -->
+    <div class="modal-overlay hidden" id="modal-ia"><div class="modal modal-wide"><div class="modal-header"><h3>⬡ Análisis con IA</h3><button class="modal-close" onclick="document.getElementById('modal-ia').classList.add('hidden')">✕</button></div><div class="modal-body"><div id="ia-resultado" class="ia-result-container"></div></div><div class="modal-footer"><button class="btn-ghost" id="cerrar-ia">Cerrar</button></div></div></div>
+
+    <!-- Modal Cámara Dron -->
+    <div class="modal-overlay hidden" id="modal-camara">
+        <div class="modal modal-wide"><div class="modal-header"><div class="camera-header-info"><h3>◉ Cámara Dron — Análisis en Vivo</h3><div class="camera-status-bar"><span class="cam-status-item"><span class="pulse-dot sm green"></span> CÁMARA ACTIVA</span><span class="cam-status-item mono" id="cam-resolution">—</span></div></div><button class="modal-close" id="btn-cerrar-camara">✕</button></div>
+        <div class="modal-body"><div class="camera-viewport" id="camera-viewport"><video id="video-camara" autoplay playsinline muted></video><div class="camera-overlay"><div class="scan-line"></div><div class="corner-markers"><div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div></div><div class="camera-crosshair">+</div></div><canvas id="canvas-camara" style="display:none;"></canvas></div>
+        <div id="vista-previa" style="display:none;" class="preview-section"><div class="preview-label">IMAGEN CAPTURADA</div><img id="img-preview" class="preview-img" alt="Captura"></div>
+        <div id="resultado-analisis" style="display:none;" class="analysis-result"><div class="analysis-label">⬡ RESULTADO DEL ANÁLISIS IA</div><div id="analisis-contenido" class="analysis-content"></div></div></div>
+        <div class="modal-footer camera-controls"><div class="cam-controls-left"><button class="btn-primary" id="btn-capturar">◎ Capturar</button><button class="btn-ghost" id="btn-nueva-captura" style="display:none;">↺ Nueva</button></div><div class="cam-controls-right"><button class="btn-accent" id="btn-analizar">⬡ Analizar con IA</button><button class="btn-warn" id="btn-analizar-prueba">⚗ Modo Prueba</button></div></div></div>
+    </div>
+
+    <!-- Modal Configuración -->
+    <div class="modal-overlay hidden" id="modal-settings">
+        <div class="modal"><div class="modal-header"><h3>⚙ Configuración del Sistema</h3><button class="modal-close" onclick="document.getElementById('modal-settings').classList.add('hidden')">✕</button></div>
+        <div class="modal-body"><div class="form-group"><label class="form-label">URL del Backend</label><input type="text" id="config-api-url" class="form-input" placeholder="http://localhost:5000/api"><small class="form-hint">URL base de tu servidor</small></div>
+        <div class="form-group"><label class="form-label">API Key de Claude (IA)</label><input type="password" id="config-claude-key" class="form-input" placeholder="sk-ant-..."><small class="form-hint">Clave para usar Claude IA directamente</small></div>
+        <div class="settings-info"><p>⬡ Con API Key de Claude: la IA funciona directamente desde el navegador.</p><p>⟡ Sin API Key: usa el endpoint /ia/consultar de tu backend.</p></div></div>
+        <div class="modal-footer"><button class="btn-primary" id="guardar-config">Guardar Configuración</button><button class="btn-ghost" onclick="document.getElementById('modal-settings').classList.add('hidden')">Cerrar</button></div></div>
+    </div>
+
+    <!-- ==================== CHATBOT WIDGET ==================== -->
+    <div class="chatbot-container" id="chatbotContainer">
+        <div class="chatbot-header" onclick="toggleChatbot()"><div class="chatbot-header-content"><span class="chatbot-icon">🤖</span><span class="chatbot-title">Asistente AgriDrone AI</span></div><button class="chatbot-close-btn" id="closeChatbotBtn" onclick="event.stopPropagation(); closeChatbot()">×</button></div>
+        <div class="chatbot-messages" id="chatbotMessages"><div class="message bot"><div class="message-avatar">🤖</div><div class="message-content">¡Hola! Soy tu asistente agrícola.<br><br>Puedo ayudarte a:<br>• Identificar plagas<br>• Recomendar tratamientos<br>• Analizar cultivos<br>• Responder preguntas<br><br>¿En qué puedo ayudarte hoy?</div></div></div>
+        <div class="chatbot-input-area"><div class="image-preview" id="imagePreview" style="display: none;"><img id="previewImg" src=""><button onclick="removeChatbotImage()">✖</button></div><div class="input-wrapper"><textarea id="chatbotInput" placeholder="Escribe tu pregunta aquí..." rows="1"></textarea><div class="input-buttons"><label for="chatbotImageUpload" class="upload-btn" title="Subir imagen">📷</label><input type="file" id="chatbotImageUpload" accept="image/*" style="display: none;" onchange="previewChatbotImage(this)"><button class="send-btn" onclick="sendChatbotMessage()">📤</button></div></div></div>
+    </div>
+    <div class="chatbot-float-btn" onclick="openChatbot()"><span class="float-icon">💬</span><span class="float-text">Asistente AI</span></div>
+
+    <div id="toast-container"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
